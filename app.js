@@ -158,7 +158,13 @@ function midia(p) {
     <button class="seta esq" data-slide="${p.id}" data-d="-1" aria-label="Slide anterior">‹</button>
     <button class="seta dir" data-slide="${p.id}" data-d="1" aria-label="Próximo slide">›</button>
     <div class="pontos">${p.midias.map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('')}</div>` : '';
-  return `<div class="midia">${el}${nav}</div>`;
+  // imagem: botão de tela cheia (o vídeo já tem o dele nos controles nativos)
+  const cheia = st.telaCheia === p.id;
+  const tela = atual && el.startsWith('<img') ? `<button class="tela-cheia" data-tela="${p.id}" aria-label="${cheia ? 'Sair da tela cheia' : 'Tela cheia'}">
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">${cheia
+      ? '<polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/>'
+      : '<polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/>'}</svg></button>` : '';
+  return `<div class="midia${cheia ? ' cheia' : ''}">${el}${nav}${tela}</div>`;
 }
 
 function historico(p) {
@@ -530,6 +536,16 @@ async function atualizar(silencioso = false) {
   render();
 }
 
+// tela cheia da imagem: Esc fecha, setas do teclado trocam o slide
+document.addEventListener('keydown', e => {
+  if (!st.telaCheia) return;
+  const p = st.posts.find(x => x.id === st.telaCheia);
+  if (e.key === 'Escape' || !p) { st.telaCheia = null; render(); }
+  else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && p.midias.length > 1) {
+    st.slide[p.id] = ((st.slide[p.id] || 0) + (e.key === 'ArrowRight' ? 1 : -1) + p.midias.length) % p.midias.length; render();
+  }
+});
+
 document.addEventListener('click', async e => {
   const b = e.target.closest('button, [data-fundo]');
   if (!b) return;
@@ -540,6 +556,7 @@ document.addEventListener('click', async e => {
     const p = st.posts.find(x => x.id === d.slide);
     st.slide[p.id] = ((st.slide[p.id] || 0) + Number(d.d) + p.midias.length) % p.midias.length; render();
   }
+  else if (d.tela) { st.telaCheia = st.telaCheia === d.tela ? null : d.tela; render(); }
   else if (d.mes) {
     const [a, m] = st.mes.split('-').map(Number);
     st.mes = mesDe(new Date(Date.UTC(a, m - 1 + Number(d.mes), 15))); render();
