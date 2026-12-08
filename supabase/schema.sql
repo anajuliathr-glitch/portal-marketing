@@ -318,3 +318,32 @@ begin
 end $$;
 revoke all on function criar_planejamento(text, text, text[], text, text, text, text, text, int, bigint, int, int) from public, anon;
 grant execute on function criar_planejamento(text, text, text[], text, text, text, text, text, int, bigint, int, int) to authenticated;
+
+-- ================= Engajamento (08/12/2026) =================
+-- Métricas do Instagram por publicação. Gravado por automacao-redes/coletar_engajamento.py (chave secreta);
+-- o portal só lê (aba Engajamento). post_id liga ao post do portal quando a peça saiu pelo publicador.
+create table if not exists engajamento (
+  media_id      text primary key,
+  rede          text not null default 'instagram',
+  post_id       text,
+  tipo          text not null,                -- FEED, REELS, STORY
+  formato       text not null,                -- estatico, carrossel, reels, story
+  produto       text not null default 'Institucional',
+  produto_estimado boolean not null default false,  -- true = deduzido da legenda (post fora do portal)
+  legenda       text not null default '',
+  permalink     text,
+  miniatura     text,
+  publicado_em  timestamptz not null,
+  alcance       int not null default 0,
+  visualizacoes int not null default 0,
+  curtidas      int not null default 0,
+  comentarios   int not null default 0,
+  salvos        int not null default 0,
+  compartilhamentos int not null default 0,
+  interacoes    int not null default 0,
+  coletado_em   timestamptz not null default now()
+);
+create index if not exists engajamento_publicado on engajamento (publicado_em);
+alter table engajamento enable row level security;
+drop policy if exists ler_engajamento on engajamento;
+create policy ler_engajamento on engajamento for select to authenticated using (eh_aprovador());
