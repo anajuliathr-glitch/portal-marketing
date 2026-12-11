@@ -37,7 +37,7 @@ const ABAS = [['aprovar', 'Aprovar'], ['calendario', 'Calendário'], ['planejar'
 const FILA = ['pauta', 'aguardando', 'atencao'];
 const st = {
   sessao: null, aba: 'aprovar', histAberto: {}, posts: [], coments: {}, nomes: {}, urls: {}, urlsEm: 0,
-  mes: mesDe(new Date()), produto: null, planos: [], produtos: [], refazer: null, excluirPlano: null, planoAberto: null, editProduto: null, ultimaRodada: null, formAberto: false, enviando: false, slide: {}, ajusteAberto: null, descartarAberto: null, modal: null, carregado: false,
+  mes: mesDe(new Date()), produto: null, planos: [], produtos: [], refazer: null, excluirPlano: null, planoAberto: null, editProduto: null, ultimaRodada: null, formAberto: false, enviando: false, slide: {}, ajusteAberto: null, descartarAberto: null, gerarAberto: null, modal: null, carregado: false,
   eng: [], engDias: 90, engProduto: null, engOrdem: 'interacoes', engStories: false, engMais: false,
 };
 
@@ -194,15 +194,22 @@ function restante(u) {
 function botoesGerar(p) {
   const video = p.formato === 'reels' || p.video;
   const u = st.uso || {};
-  const opcoes = [
-    { m: 'claude', nome: 'Gerar com Claude', info: restante(u.claude), pode: true },
-    { m: 'glm', nome: 'Gerar com GLM', info: video ? 'não faz vídeo' : restante(u.glm), pode: !video },
-  ].filter(o => o.m !== p.gerar_motor);
-  const titulo = p.gerar_agora ? '<small class="gerar-rotulo">Trocar para:</small>' : '';
+  if (st.gerarAberto !== p.id) return `
+        <div class="acoes">
+          <button class="btn ${p.gerar_agora ? '' : 'primario'}" data-gerar-abrir="${p.id}">${p.gerar_agora ? 'Trocar quem gera' : 'Gerar agora'}</button>
+        </div>`;
+  const opcao = (m, nome, info, pode) => `
+          <button class="opcao-motor${p.gerar_motor === m ? ' atual' : ''}" data-gerar="${p.id}" data-motor="${m}" ${pode ? '' : 'disabled'}>
+            <b>${nome}</b><small>${info}</small></button>`;
   return `
-        <div class="acoes gerar-motor">${titulo}
-          ${opcoes.map(o => `<button class="btn ${p.gerar_agora ? '' : 'primario'}" data-gerar="${p.id}" data-motor="${o.m}" ${o.pode ? '' : 'disabled'}>
-            ${o.nome}<small>${o.info}</small></button>`).join('')}
+        <div class="escolha-motor">
+          <div class="escolha-titulo">Gerar agora com:</div>
+          <div class="escolha-opcoes">
+            ${opcao('claude', 'Claude', restante(u.claude), true)}
+            ${opcao('glm', 'GLM', video ? 'não faz vídeo' : restante(u.glm), !video)}
+          </div>
+          ${u.lido ? `<small class="escolha-lido">Limites lidos às ${fmt(u.lido, { hour: '2-digit', minute: '2-digit' })}</small>` : ''}
+          <div class="acoes"><button class="btn" data-cancelar="${p.id}">Cancelar</button></div>
         </div>`;
 }
 
@@ -714,7 +721,8 @@ document.addEventListener('click', async e => {
   else if (d.abrir) { st.modal = d.abrir; render(); }
   else if (d.fechar !== undefined || d.fundo !== undefined) { st.modal = null; st.ajusteAberto = null; st.descartarAberto = null; render(); }
   else if (d.ajuste) { st.ajusteAberto = d.ajuste; st.descartarAberto = null; render(); document.getElementById(`txt-${d.ajuste}`)?.focus(); }
-  else if (d.cancelar) { st.ajusteAberto = null; st.descartarAberto = null; render(); }
+  else if (d.cancelar) { st.ajusteAberto = null; st.descartarAberto = null; st.gerarAberto = null; render(); }
+  else if (d.gerarAbrir) { st.gerarAberto = d.gerarAbrir; render(); }
   else if (d.descartar) { st.descartarAberto = d.descartar; st.ajusteAberto = null; render(); document.getElementById(`mot-${d.descartar}`)?.focus(); }
   else if (d.descartarOk) {
     b.disabled = true;
@@ -729,6 +737,7 @@ document.addEventListener('click', async e => {
     const { error } = await sb.rpc('gerar_agora', { p_id: d.gerar, p_motor: d.motor });
     if (error) { toast(error.message); b.disabled = false; return; }
     toast(`Pedido enviado! O ${d.motor === 'glm' ? 'GLM' : 'Claude'} começa esta peça na próxima verificação (até 15 minutos).`);
+    st.gerarAberto = null;
     await atualizar();
   }
   else if (d.aprovar) {

@@ -379,8 +379,16 @@ html, body { overflow-x: hidden; }
   .eng-met + .eng-met { padding-left: 0; }
 }
 
-/* Gerar com Claude / GLM: limite restante embaixo do nome */
-.gerar-motor { align-items: center; flex-wrap: wrap; }
-.gerar-motor .btn { flex-direction: column; align-items: center; gap: 2px; line-height: 1.2; }
-.gerar-motor .btn small { font-size: 11px; font-weight: 400; opacity: .8; }
-.gerar-motor .gerar-rotulo { color: var(--faint); font-size: 12px; margin-right: 4px; }
+/* Gerar agora: escolha Claude / GLM com o limite restante de cada um */
+.escolha-motor { border: 1px solid var(--line-2); border-radius: 12px; padding: 12px; margin-top: 12px; }
+.escolha-titulo { font-weight: 600; font-size: 13.5px; margin-bottom: 8px; }
+.escolha-opcoes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.opcao-motor { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; text-align: left;
+  border: 1px solid var(--line-2); background: var(--surface-2); color: inherit; border-radius: 10px; padding: 10px 12px; cursor: pointer; }
+.opcao-motor:hover:not(:disabled) { border-color: var(--orange); }
+.opcao-motor.atual { border-color: var(--orange); box-shadow: 0 0 0 1px var(--orange) inset; }
+.opcao-motor:disabled { opacity: .45; cursor: not-allowed; }
+.opcao-motor b { font-size: 14px; }
+.opcao-motor small { font-size: 11.5px; opacity: .8; }
+.escolha-lido { display: block; color: var(--faint); font-size: 11px; margin-top: 6px; }
+.escolha-motor .acoes { margin-top: 8px; }
