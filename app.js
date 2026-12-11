@@ -194,7 +194,10 @@ function card(p) {
   let aviso = '';
   if (p.status === 'atencao') aviso = `<div class="aviso" style="--c:var(--st-atencao)">O Claude não conseguiu fazer este ajuste sozinho. A Ana Julia vai tratar no chat; você ainda pode aprovar como está ou pedir outro ajuste.</div>`;
   if (p.status === 'pauta') aviso = `<div class="aviso" style="--c:var(--st-pauta)">Aprove o texto e o roteiro. Depois disso o Claude produz a arte e o post volta aqui para a aprovação final.</div>`;
-  if (p.status === 'produzir') aviso = `<div class="aviso" style="--c:var(--st-producao)">Texto aprovado. O Claude está produzindo a peça; ela volta aqui para a aprovação final.</div>`;
+  if (p.status === 'produzir') aviso = p.gerar_agora
+    ? `<div class="aviso" style="--c:var(--st-producao)"><b>Geração pedida.</b> ${textoFila()} A peça leva em média ${p.formato === 'reels' ? '45' : '15'} minutos e volta aqui para a aprovação final.</div>`
+    : `<div class="aviso" style="--c:var(--st-producao)">Texto aprovado. O Claude produz a peça à noite; ela volta aqui para a aprovação final. Com pressa? Use <b>Gerar agora</b>.</div>`;
+  const gerar = p.status === 'produzir' && !p.gerar_agora;
   if (p.status === 'ajuste') aviso = `<div class="aviso" style="--c:var(--st-ajuste)"><b>Ajuste pedido.</b> ${textoFila()} Depois disso, ${p.formato === 'reels' && p.midias.length ? 'refazer um Reels costuma levar de 20 a 45 minutos' : `leva em média ${estimativa(p)} minutos`}.</div>`;
   if (p.status === 'corrigindo') aviso = `<div class="aviso" style="--c:var(--st-ajuste)"><b>O Claude está fazendo o ajuste.</b> O post volta para aprovação assim que terminar.${progresso(p)}</div>`;
   if (p.status === 'aprovado') aviso = `<div class="aviso" style="--c:var(--st-agendado)">Aprovado${p.aprovado_por ? ` por ${esc(st.nomes[p.aprovado_por] || p.aprovado_por)}` : ''}. Será publicado ${quando(p.quando)}.</div>`;
@@ -227,6 +230,9 @@ function card(p) {
         <div class="acoes">
           <button class="btn perigo" data-descartar-ok="${p.id}">Não aprovar e tirar da fila</button>
           <button class="btn" data-cancelar="${p.id}">Cancelar</button>
+        </div>` : gerar ? `
+        <div class="acoes">
+          <button class="btn primario" data-gerar="${p.id}">Gerar agora</button>
         </div>` : (pode || reabrir || podeDescartar) ? `
         <div class="acoes">
           ${pode ? `<button class="btn primario" data-aprovar="${p.id}">${icone('aprovar')} ${texto ? 'Aprovar texto' : 'Aprovar'}</button>` : ''}
@@ -697,6 +703,13 @@ document.addEventListener('click', async e => {
     if (error) { toast(error.message); b.disabled = false; return; }
     toast('Post não aprovado. Saiu da fila; os arquivos vão para Reprovados em até 15 minutos.');
     st.descartarAberto = null; st.modal = null; await atualizar();
+  }
+  else if (d.gerar) {
+    b.disabled = true;
+    const { error } = await sb.rpc('gerar_agora', { p_id: d.gerar });
+    if (error) { toast(error.message); b.disabled = false; return; }
+    toast('Pedido enviado! O Claude começa esta peça na próxima verificação (até 15 minutos).');
+    await atualizar();
   }
   else if (d.aprovar) {
     b.disabled = true;

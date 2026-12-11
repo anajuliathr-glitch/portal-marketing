@@ -347,3 +347,22 @@ create index if not exists engajamento_publicado on engajamento (publicado_em);
 alter table engajamento enable row level security;
 drop policy if exists ler_engajamento on engajamento;
 create policy ler_engajamento on engajamento for select to authenticated using (eh_aprovador());
+
+-- ================= Gerar agora (11/12/2026) =================
+-- Botão "Gerar agora" em post "Em produção": a fábrica pega esta peça na próxima verificação (15 min),
+-- também de dia (exceção à regra "só à noite"), sempre respeitando o limite semanal da conta.
+alter table posts add column if not exists gerar_agora timestamptz;
+
+create or replace function gerar_agora(p_id text) returns void
+language plpgsql security definer set search_path = public as $$
+declare v int;
+begin
+  if not eh_aprovador() then raise exception 'sem permissão'; end if;
+  update posts set gerar_agora = now(), atualizado_em = now()
+   where id = p_id and status = 'produzir' and gerar_agora is null returning versao into v;
+  if not found then raise exception 'esta peça não está em produção ou já foi pedida'; end if;
+  insert into comentarios (post_id, autor, tipo, texto, versao)
+  values (p_id, lower(auth.jwt() ->> 'email'), 'nota', 'Pediu para gerar agora.', v);
+end $$;
+revoke all on function gerar_agora(text) from public, anon;
+grant execute on function gerar_agora(text) to authenticated;
