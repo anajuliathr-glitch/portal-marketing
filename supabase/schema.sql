@@ -366,3 +366,26 @@ begin
 end $$;
 revoke all on function gerar_agora(text) from public, anon;
 grant execute on function gerar_agora(text) to authenticated;
+
+-- ================= Gerar agora: escolha do motor (11/12/2026) =================
+-- 'claude' = Claude mesmo acima da reserva do robô (só para no limite real da conta); 'glm' = GLM (só imagem);
+-- null = automático (Claude se tiver limite, senão GLM). Pode trocar o motor enquanto a peça não começou.
+alter table posts add column if not exists gerar_motor text check (gerar_motor in ('claude','glm'));
+drop function if exists gerar_agora(text);
+create or replace function gerar_agora(p_id text, p_motor text default null) returns void
+language plpgsql security definer set search_path = public as $$
+declare v int; f text; vid boolean;
+begin
+  if not eh_aprovador() then raise exception 'sem permissão'; end if;
+  if p_motor is not null and p_motor not in ('claude','glm') then raise exception 'motor inválido'; end if;
+  select formato, coalesce(video, false) into f, vid from posts where id = p_id;
+  if p_motor = 'glm' and (f = 'reels' or vid) then raise exception 'o GLM não faz vídeo: use o Claude'; end if;
+  update posts set gerar_agora = coalesce(gerar_agora, now()), gerar_motor = p_motor, atualizado_em = now()
+   where id = p_id and status = 'produzir' returning versao into v;
+  if not found then raise exception 'esta peça não está em produção'; end if;
+  insert into comentarios (post_id, autor, tipo, texto, versao)
+  values (p_id, lower(auth.jwt() ->> 'email'), 'nota',
+          'Pediu para gerar agora' || case p_motor when 'claude' then ' com o Claude.' when 'glm' then ' com o GLM.' else '.' end, v);
+end $$;
+revoke all on function gerar_agora(text, text) from public, anon;
+grant execute on function gerar_agora(text, text) to authenticated;

@@ -98,6 +98,7 @@ async function carregar() {
   st.produtos = pr.data || [];
   st.eng = en.data || [];
   st.ultimaRodada = (pt.data || []).find(x => x.chave === 'ultima_rodada')?.valor || null;
+  try { st.uso = JSON.parse((pt.data || []).find(x => x.chave === 'uso_contas')?.valor || 'null'); } catch { st.uso = null; }
   st.nomes = Object.fromEntries((a.data || []).map(x => [x.email, x.nome]));
   const caminhos = [...new Set(st.posts.flatMap(x => [...x.midias, x.capa]).filter(Boolean))];
   const faltam = Date.now() - st.urlsEm > 40 * 60e3 ? caminhos : caminhos.filter(k => !st.urls[k]);
@@ -184,6 +185,27 @@ function historico(p) {
   }).join('')}</div>`;
 }
 
+// "Gerar com Claude / GLM" com o limite que resta em cada um (lido pela fábrica a cada 15 min)
+function restante(u) {
+  if (!u) return 'limite não lido';
+  const r = x => Math.max(0, Math.round(100 - x));
+  return `resta ${r(u.h5)}% nas 5h · ${r(u.sem)}% na semana`;
+}
+function botoesGerar(p) {
+  const video = p.formato === 'reels' || p.video;
+  const u = st.uso || {};
+  const opcoes = [
+    { m: 'claude', nome: 'Gerar com Claude', info: restante(u.claude), pode: true },
+    { m: 'glm', nome: 'Gerar com GLM', info: video ? 'não faz vídeo' : restante(u.glm), pode: !video },
+  ].filter(o => o.m !== p.gerar_motor);
+  const titulo = p.gerar_agora ? '<small class="gerar-rotulo">Trocar para:</small>' : '';
+  return `
+        <div class="acoes gerar-motor">${titulo}
+          ${opcoes.map(o => `<button class="btn ${p.gerar_agora ? '' : 'primario'}" data-gerar="${p.id}" data-motor="${o.m}" ${o.pode ? '' : 'disabled'}>
+            ${o.nome}<small>${o.info}</small></button>`).join('')}
+        </div>`;
+}
+
 function card(p) {
   const pode = FILA.includes(p.status);
   const texto = !p.midias.length;
@@ -194,10 +216,11 @@ function card(p) {
   let aviso = '';
   if (p.status === 'atencao') aviso = `<div class="aviso" style="--c:var(--st-atencao)">O Claude não conseguiu fazer este ajuste sozinho. A Ana Julia vai tratar no chat; você ainda pode aprovar como está ou pedir outro ajuste.</div>`;
   if (p.status === 'pauta') aviso = `<div class="aviso" style="--c:var(--st-pauta)">Aprove o texto e o roteiro. Depois disso o Claude produz a arte e o post volta aqui para a aprovação final.</div>`;
+  const motorNome = { claude: 'Claude', glm: 'GLM' };
   if (p.status === 'produzir') aviso = p.gerar_agora
-    ? `<div class="aviso" style="--c:var(--st-producao)"><b>Geração pedida.</b> ${textoFila()} A peça leva em média ${p.formato === 'reels' ? '45' : '15'} minutos e volta aqui para a aprovação final.</div>`
-    : `<div class="aviso" style="--c:var(--st-producao)">Texto aprovado. O Claude produz a peça à noite; ela volta aqui para a aprovação final. Com pressa? Use <b>Gerar agora</b>.</div>`;
-  const gerar = p.status === 'produzir' && !p.gerar_agora;
+    ? `<div class="aviso" style="--c:var(--st-producao)"><b>Geração pedida${p.gerar_motor ? ` com o ${motorNome[p.gerar_motor]}` : ''}.</b> ${textoFila()} ${p.gerar_motor === 'glm' ? `O GLM tem até ${p.formato === 'carrossel' ? 45 : 30} minutos para entregar` : `A peça leva em média ${p.formato === 'reels' ? '45' : '15'} minutos`} e volta aqui para a aprovação final.</div>`
+    : `<div class="aviso" style="--c:var(--st-producao)">Texto aprovado. A peça é produzida à noite e volta aqui para a aprovação final. Com pressa? Escolha com quem gerar agora.</div>`;
+  const gerar = p.status === 'produzir';
   if (p.status === 'ajuste') aviso = `<div class="aviso" style="--c:var(--st-ajuste)"><b>Ajuste pedido.</b> ${textoFila()} Depois disso, ${p.formato === 'reels' && p.midias.length ? 'refazer um Reels costuma levar de 20 a 45 minutos' : `leva em média ${estimativa(p)} minutos`}.</div>`;
   if (p.status === 'corrigindo') aviso = `<div class="aviso" style="--c:var(--st-ajuste)"><b>O Claude está fazendo o ajuste.</b> O post volta para aprovação assim que terminar.${progresso(p)}</div>`;
   if (p.status === 'aprovado') aviso = `<div class="aviso" style="--c:var(--st-agendado)">Aprovado${p.aprovado_por ? ` por ${esc(st.nomes[p.aprovado_por] || p.aprovado_por)}` : ''}. Será publicado ${quando(p.quando)}.</div>`;
@@ -230,10 +253,7 @@ function card(p) {
         <div class="acoes">
           <button class="btn perigo" data-descartar-ok="${p.id}">Não aprovar e tirar da fila</button>
           <button class="btn" data-cancelar="${p.id}">Cancelar</button>
-        </div>` : gerar ? `
-        <div class="acoes">
-          <button class="btn primario" data-gerar="${p.id}">Gerar agora</button>
-        </div>` : (pode || reabrir || podeDescartar) ? `
+        </div>` : gerar ? botoesGerar(p) : (pode || reabrir || podeDescartar) ? `
         <div class="acoes">
           ${pode ? `<button class="btn primario" data-aprovar="${p.id}">${icone('aprovar')} ${texto ? 'Aprovar texto' : 'Aprovar'}</button>` : ''}
           ${pode || reabrir ? `<button class="btn" data-ajuste="${p.id}">Pedir ajuste${reabrir ? ' (tira da agenda)' : ''}</button>` : ''}
@@ -706,9 +726,9 @@ document.addEventListener('click', async e => {
   }
   else if (d.gerar) {
     b.disabled = true;
-    const { error } = await sb.rpc('gerar_agora', { p_id: d.gerar });
+    const { error } = await sb.rpc('gerar_agora', { p_id: d.gerar, p_motor: d.motor });
     if (error) { toast(error.message); b.disabled = false; return; }
-    toast('Pedido enviado! O Claude começa esta peça na próxima verificação (até 15 minutos).');
+    toast(`Pedido enviado! O ${d.motor === 'glm' ? 'GLM' : 'Claude'} começa esta peça na próxima verificação (até 15 minutos).`);
     await atualizar();
   }
   else if (d.aprovar) {
