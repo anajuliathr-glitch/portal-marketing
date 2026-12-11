@@ -178,7 +178,7 @@ function historico(p) {
   const aberto = st.histAberto[p.id], ocultos = aberto ? 0 : cs.length - 1;
   const botao = cs.length > 1 ? `<button class="ver-hist" data-hist="${p.id}">${aberto ? 'Recolher histórico' : `Ver histórico (${ocultos} ${ocultos > 1 ? 'anteriores' : 'anterior'})`}</button>` : '';
   return `<div class="historico${aberto ? ' tudo' : ''}">${botao}${cs.slice(ocultos).map(c => {
-    const quem = c.autor === 'Claude' ? 'Claude' : (st.nomes[c.autor] || c.autor.split('@')[0]);
+    const quem = ['Claude', 'GLM'].includes(c.autor) ? c.autor : (st.nomes[c.autor] || c.autor.split('@')[0]);
     const cor = { ajuste: 'var(--st-ajuste)', aprovacao: 'var(--st-publicado)', robo: 'var(--orange)', reprovacao: 'var(--st-atencao)' }[c.tipo] || 'var(--line-2)';
     const acao = { ajuste: 'pediu ajuste', aprovacao: 'aprovou', robo: 'ajustou', nota: '', reprovacao: 'não aprovou' }[c.tipo];
     return `<div class="coment" style="--c:${cor}"><b>${esc(quem)}</b> ${acao}<small>v${c.versao} · ${fmt(c.criado_em, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</small>${c.texto ? `<div>${esc(c.texto)}</div>` : ''}</div>`;
@@ -214,7 +214,7 @@ function card(p) {
   const descartar = st.descartarAberto === p.id;
   const podeDescartar = pode || reabrir || p.status === 'ajuste';
   let aviso = '';
-  if (p.status === 'atencao') aviso = `<div class="aviso" style="--c:var(--st-atencao)">O Claude não conseguiu fazer este ajuste sozinho. A Ana Julia vai tratar no chat; você ainda pode aprovar como está ou pedir outro ajuste.</div>`;
+  if (p.status === 'atencao') aviso = `<div class="aviso" style="--c:var(--st-atencao)">O robô entregou com pendências (veja o comentário abaixo). Você pode aprovar como está ou pedir um ajuste dizendo o que mudar, que o robô refaz.</div>`;
   if (p.status === 'pauta') aviso = `<div class="aviso" style="--c:var(--st-pauta)">Aprove o texto e o roteiro. Depois disso o Claude produz a arte e o post volta aqui para a aprovação final.</div>`;
   const motorNome = { claude: 'Claude', glm: 'GLM' };
   if (p.status === 'produzir') aviso = p.gerar_agora
